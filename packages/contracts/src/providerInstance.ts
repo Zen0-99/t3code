@@ -83,6 +83,11 @@ export const ProviderInstanceConfig = Schema.Struct({
   environment: Schema.optionalKey(ProviderInstanceEnvironment),
   enabled: Schema.optionalKey(Schema.Boolean),
   usageAccess: Schema.optionalKey(ProviderUsageAccess),
+  /**
+   * The instance's usage limits are soft (e.g. a gateway that rotates accounts): a limited run
+   * retries after a short backoff instead of waiting for the reported reset.
+   */
+  softUsageLimits: Schema.optionalKey(Schema.Boolean),
   config: Schema.optionalKey(Schema.Unknown),
 });
 export type ProviderInstanceConfig = typeof ProviderInstanceConfig.Type;

@@ -1009,6 +1009,11 @@ export function ProviderInstanceCard({
   const updateUsageAccess = (allowed: boolean) =>
     onUpdate({ ...instance, usageAccess: allowed ? "allowed" : "denied" });
 
+  const updateSoftUsageLimits = (soft: boolean) => {
+    const { softUsageLimits: _omit, ...rest } = instance;
+    onUpdate(soft ? { ...rest, softUsageLimits: true } : rest);
+  };
+
   const updateAccentColor = (value: string) => {
     const normalized = normalizeProviderAccentColor(value);
     const { accentColor: _omit, ...rest } = instance;
@@ -1484,6 +1489,18 @@ export function ProviderInstanceCard({
             }
           />
         ) : null}
+        <SettingsRow
+          title={gt`Soft usage limits`}
+          description={gt`Retry limited runs after a few minutes instead of waiting for the reset. For gateways that switch accounts.`}
+          control={
+            <Switch
+              checked={instance.softUsageLimits === true}
+              disabled={readOnly}
+              onCheckedChange={(checked) => updateSoftUsageLimits(Boolean(checked))}
+              aria-label={gt`Soft usage limits for ${{ provider: displayName }}`}
+            />
+          }
+        />
       </SettingsSection>
 
       {setup || environmentFields.length > 0 ? (

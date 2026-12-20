@@ -23475,5 +23475,11 @@
   "d474542c17ada902": "Add override",
   "8077d6efcae6cf94": "Loading issues",
   "cd87cdd348f8dc82": "Could not load issues",
-  "8d152cc8a5489b5d": "Value"
+  "8d152cc8a5489b5d": "Value",
+  "cc1b6462878e9e4e": "Soft usage limits",
+  "9e1bc4ed7a067418": "Retry limited runs after a few minutes instead of waiting for the reset. For gateways that switch accounts.",
+  "ee25c0741e3df9ad": ["Soft usage limits for ", ["provider"]],
+  "2d4e951edcd1f253": "Retry provider errors",
+  "0104ed2ce4d7a384": "Retry a run that ended on a temporary provider error, such as a gateway timeout, after a few minutes. Up to 3 attempts.",
+  "b4ecb8841a677484": "retry gateway timeout overloaded server error 5xx transient"
 }

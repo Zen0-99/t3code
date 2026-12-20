@@ -1153,6 +1153,8 @@ export const make = Effect.gen(function* () {
           ),
         );
       for (const thread of limited) {
+        // A server retry is not an account limit; its own resume paces the launch.
+        if (thread.autoRetry === true) continue;
         yield* launches.value.observe(thread.providerInstanceId, {
           resetAt: thread.usageLimitResetAt ?? null,
           model: thread.latestRunModel,

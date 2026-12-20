@@ -555,6 +555,12 @@ const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("usage quota rate limit reset recover continue")],
   },
   {
+    id: "retry-provider-errors",
+    title: msg("Retry provider errors"),
+    to: "/settings/threads",
+    searchTerms: [msg("retry gateway timeout overloaded server error 5xx transient")],
+  },
+  {
     id: "working-shelf",
     title: msg("Working section"),
     to: "/settings/general",

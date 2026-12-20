@@ -13807,5 +13807,7 @@
   "35191466396e93e0": ["今すぐ +", ["percent"], "%"],
   "eb1790e015a8b351": ["+", ["percent"], "% まもなくリセット"],
   "8e371011c030c973": [["duration"], "後に +", ["percent"], "%"],
-  "69b9a667f6add019": [["source"], "内の参照"]
+  "69b9a667f6add019": [["source"], "内の参照"],
+  "2d4e951edcd1f253": "Retry provider errors",
+  "0104ed2ce4d7a384": "Retry a run that ended on a temporary provider error, such as a gateway timeout, after a few minutes. Up to 3 attempts."
 }

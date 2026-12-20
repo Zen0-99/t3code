@@ -37,8 +37,11 @@ export function limitRecoveryCommand(
     // A per-thread resume of the run a refused continuation retries still applies.
     const resumes =
       autoResume ||
+      thread.autoRetry === true ||
       (recovery?.autoResume === true && recovery.runId === thread.refusedContinuationOfRunId);
-    if (!resumes && (!snooze || resetMs <= nowMs)) return null;
+    // A server retry is minutes away; snoozing the thread for it would only hide it.
+    const snoozes = snooze && thread.autoRetry !== true && resetMs > nowMs;
+    if (!resumes && !snoozes) return null;
     return {
       type: "thread.metadata.update",
       commandId: CommandId.make(`limit-arm:${identity}`),
@@ -47,7 +50,7 @@ export function limitRecoveryCommand(
         runId: thread.latestRunId,
         resetAt: thread.usageLimitResetAt,
         autoResume: resumes,
-        snooze: snooze && resetMs > nowMs,
+        snooze: snoozes,
       },
     };
   }

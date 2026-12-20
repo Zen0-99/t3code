@@ -750,6 +750,20 @@ export function ServerSettingsScreen() {
                     ),
                   ),
                 )}
+                <ToggleRow
+                  title={m(msg("Retry provider errors"))}
+                  description={
+                    managed("providerErrorRetryAttempts") ??
+                    m(
+                      msg(
+                        "Retry a run that ended on a temporary provider error, such as a gateway timeout, after a few minutes. Up to 3 attempts.",
+                      ),
+                    )
+                  }
+                  value={(uniform("providerErrorRetryAttempts") ?? 0) > 0}
+                  disabled={disabledFor("providerErrorRetryAttempts")}
+                  onChange={(value) => write({ providerErrorRetryAttempts: value ? 3 : 0 })}
+                />
               </GroupedSection>
             ) : null}
             {autoSettleRef !== null ? (

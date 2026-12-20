@@ -207,6 +207,15 @@ describe("limitRecoveryCommand arming", () => {
     assert.equal(arm?.type, "thread.metadata.update");
   });
 
+  it("arms a server retry to resume without snoozing, even with auto-resume off", () => {
+    const thread = { ...failedThread(0, -2 * 60_000), autoRetry: true as const };
+    const arm = limitRecoveryCommand(thread, false, nowMs, true);
+    assert.deepInclude(arm?.type === "thread.metadata.update" ? arm.limitRecovery : null, {
+      autoResume: true,
+      snooze: false,
+    });
+  });
+
   it.effect.each([
     { cancel: "after its limit", cancelStatus: "failed", resumed: false },
     { cancel: "as its limit lands", cancelStatus: "cancel_requested", resumed: false },

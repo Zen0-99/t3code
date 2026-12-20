@@ -555,6 +555,9 @@ export function useSettingsRestore(onRestored?: () => void) {
     ...(settings.snoozeLimitedThreads !== DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads
       ? [gt`Snooze until limits reset`]
       : []),
+    ...(settings.providerErrorRetryAttempts !== DEFAULT_UNIFIED_SETTINGS.providerErrorRetryAttempts
+      ? [gt`Retry provider errors`]
+      : []),
     ...(!sameSnoozePresets(settings.snoozePresets, DEFAULT_UNIFIED_SETTINGS.snoozePresets)
       ? [gt`Snooze options`]
       : []),
@@ -754,6 +757,7 @@ export function useSettingsRestore(onRestored?: () => void) {
       sidebarAutoSettleOnMerge: DEFAULT_UNIFIED_SETTINGS.sidebarAutoSettleOnMerge,
       autoResumeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.autoResumeLimitedThreads,
       snoozeLimitedThreads: DEFAULT_UNIFIED_SETTINGS.snoozeLimitedThreads,
+      providerErrorRetryAttempts: DEFAULT_UNIFIED_SETTINGS.providerErrorRetryAttempts,
       snoozePresets: DEFAULT_UNIFIED_SETTINGS.snoozePresets,
       responseStreamingMode: DEFAULT_UNIFIED_SETTINGS.responseStreamingMode,
       enableProviderUpdateChecks: DEFAULT_UNIFIED_SETTINGS.enableProviderUpdateChecks,
@@ -2198,6 +2202,22 @@ export function ThreadsSettingsPanel() {
                 updateSettings({ snoozeLimitedThreads: Boolean(checked) })
               }
               aria-label={gt`Snooze until limits reset`}
+            />
+          }
+        />
+        <SettingsRow
+          serverScoped
+          {...setting("retry-provider-errors")}
+          description={gt`Retry a run that ended on a temporary provider error, such as a gateway timeout, after a few minutes. Up to 3 attempts.`}
+          settingKeys={["providerErrorRetryAttempts"]}
+          control={
+            <ScopedSwitch
+              settingKeys={["providerErrorRetryAttempts"]}
+              checked={settings.providerErrorRetryAttempts > 0}
+              onCheckedChange={(checked) =>
+                updateSettings({ providerErrorRetryAttempts: checked ? 3 : 0 })
+              }
+              aria-label={gt`Retry provider errors`}
             />
           }
         />

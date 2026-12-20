@@ -5,6 +5,7 @@ import {
   OrchestrationV2DomainEvent,
   OrchestrationV2StoredEvent,
   type OrchestrationV2PlanArtifact,
+  type OrchestrationV2ProviderFailure,
   type OrchestrationV2Run,
   type OrchestrationV2Subagent,
   type OrchestrationV2ThreadProjection,
@@ -24,6 +25,7 @@ import * as Context from "effect/Context";
 import * as DateTime from "effect/DateTime";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as Schema from "effect/Schema";
 import * as SqlError from "effect/sql/SqlError";
 
@@ -35,6 +37,7 @@ import {
 } from "../telemetry/ProviderUsageAnalytics.ts";
 import * as GitVcsDriver from "../vcs/GitVcsDriver.ts";
 import * as ProviderInstanceRegistry from "../provider/ProviderInstanceRegistry.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import { UsageLimitResetFallback } from "../usage/UsageLimitSources.ts";
 import * as EventSink from "./EventSink.ts";
 import * as ProjectionStore from "./ProjectionStore.ts";
@@ -45,6 +48,7 @@ import { makeProviderFailureTurnItem } from "@t3tools/provider-core/server/failu
 import * as ThreadCommandExecutor from "./ThreadCommandExecutor.ts";
 import { stripUnservedToolOutputImageBytes } from "./toolOutputImageBytes.ts";
 import { boundFileChangeForStorage } from "./WireProjection.ts";
+import { autoRetryFailure, providerFailureRetryAttempt } from "./providerFailureRetry.ts";
 
 export class ProviderEventNormalizeError extends Schema.TaggedError<ProviderEventNormalizeError>()(
   "ProviderEventNormalizeError",
@@ -298,8 +302,41 @@ export const layer: Layer.Layer<
     const agentScope = yield* AgentScope;
     const instances = yield* ProviderInstanceRegistry.ProviderInstanceRegistry;
     const usageLimitResets = yield* UsageLimitResetFallback;
+    const serverSettings = Option.getOrUndefined(
+      yield* Effect.serviceOption(ServerSettings.ServerSettingsService),
+    );
     const scope = yield* Effect.scope;
     const completedTurnAnalytics = new Set<string>();
+
+    // Recast a failure the server retries itself; see providerFailureRetry.ts.
+    const retriedFailure = Effect.fnUntraced(function* (
+      instanceId: ProviderInstanceId,
+      threadId: ThreadId,
+      runId: RunId | undefined,
+      nodeId: NodeId | undefined,
+      failure: OrchestrationV2ProviderFailure,
+      now: DateTime.Utc,
+    ) {
+      if (serverSettings === undefined || runId === undefined) return null;
+      const settings = yield* serverSettings.getSettings.pipe(Effect.orElseSucceed(() => null));
+      if (settings === null) return null;
+      const softUsageLimits = Object.hasOwn(settings.providerInstances, instanceId)
+        ? settings.providerInstances[instanceId]?.softUsageLimits === true
+        : false;
+      if (!softUsageLimits && settings.providerErrorRetryAttempts === 0) return null;
+      const { runs } = yield* projections
+        .getThreadRecords(threadId, ["runs"])
+        .pipe(Effect.orElseSucceed(() => ({ runs: [] })));
+      // Only the run's own turn ends it; a native child's failure is the parent's to handle.
+      if (runs.find((run) => run.id === runId)?.rootNodeId !== (nodeId ?? null)) return null;
+      return autoRetryFailure({
+        failure,
+        softUsageLimits,
+        retryAttempts: settings.providerErrorRetryAttempts,
+        attempt: providerFailureRetryAttempt(runId, runs),
+        now,
+      });
+    });
 
     const makeDomainEvent =
       /* This helper runs for individual orchestration events; the enclosing operation owns the span. */
@@ -889,7 +926,17 @@ export const layer: Layer.Layer<
                         usageLimitResets.resetAt(input.event.driver, endpoint, model),
                       ),
                     );
-              const failure = hubResetAt === null ? reported : { ...reported, resetAt: hubResetAt };
+              const hubFailure =
+                hubResetAt === null ? reported : { ...reported, resetAt: hubResetAt };
+              const failure =
+                (yield* retriedFailure(
+                  input.providerInstanceId,
+                  input.threadId,
+                  input.runId,
+                  input.nodeId,
+                  hubFailure,
+                  occurredAt,
+                )) ?? hubFailure;
               return [
                 ...ended,
                 yield* makeDomainEvent(input, {

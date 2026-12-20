@@ -14341,5 +14341,7 @@
   "35191466396e93e0": ["+", ["percent"], "% now"],
   "eb1790e015a8b351": ["+", ["percent"], "% Resets momentarily"],
   "8e371011c030c973": ["+", ["percent"], "% in ", ["duration"]],
-  "69b9a667f6add019": ["Reference in ", ["source"]]
+  "69b9a667f6add019": ["Reference in ", ["source"]],
+  "2d4e951edcd1f253": "Retry provider errors",
+  "0104ed2ce4d7a384": "Retry a run that ended on a temporary provider error, such as a gateway timeout, after a few minutes. Up to 3 attempts."
 }

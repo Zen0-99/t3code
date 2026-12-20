@@ -4,6 +4,7 @@ import {
   isDelegatedAppThread,
   isOrchestrationV2WorkActive,
   CommandId,
+  type ProviderInstanceId,
   type EventId,
   type ModelSelection,
   type NodeId,
@@ -806,6 +807,15 @@ export const layer: Layer.Layer<
     const idAllocator = yield* IdAllocator.IdAllocatorV2;
     const providerEventIngestor = yield* ProviderEventIngestor.ProviderEventIngestorV2;
     const serverSettings = yield* ServerSettings.ServerSettingsService;
+    const softUsageLimitInstance = (instanceId: ProviderInstanceId) =>
+      serverSettings.getSettings.pipe(
+        Effect.map(
+          (settings) =>
+            Object.hasOwn(settings.providerInstances, instanceId) &&
+            settings.providerInstances[instanceId]?.softUsageLimits === true,
+        ),
+        Effect.orElseSucceed(() => false),
+      );
     const backgroundCompactionEnabled = serverSettings.getSettings.pipe(
       Effect.map((settings) => settings.backgroundCompactionEnabled),
       Effect.orElseSucceed(() => true),
@@ -1969,6 +1979,7 @@ export const layer: Layer.Layer<
           return { event, accepted };
         });
         const timedRetries = new Map<string, number>();
+        const softUsageLimits = softUsageLimitInstance(input.run.providerInstanceId);
         // Per-event ingestion avoids adding a span for every provider snapshot.
         const ingestDelivered = Effect.fnUntraced(function* (
           event: ProviderAdapter.ProviderAdapterEvent,
@@ -2054,6 +2065,7 @@ export const layer: Layer.Layer<
                     (event.type === "turn_item.updated" && event.retryModel) ||
                     input.run.modelSelection.model,
                   rateLimited: "rateLimited" in event && event.rateLimited === true,
+                  softUsageLimits: yield* softUsageLimits,
                   modelCooldown: modelCooldown
                     ? { ...modelCooldown, model: input.run.modelSelection.model }
                     : undefined,

@@ -376,6 +376,8 @@ export class DelegateLaunches extends Context.Service<
           | undefined;
         readonly model?: string;
         readonly rateLimited?: boolean;
+        /** The instance's limits are soft: its failures never hold the account or a model. */
+        readonly softUsageLimits?: boolean;
         readonly modelCooldown?:
           | {
               model: string;
@@ -877,6 +879,20 @@ const make = Effect.gen(function* () {
     observe: Effect.fn("DelegateLaunches.observe")(function* (instanceId, item, context) {
       const timing = retryAt(item, context?.rateLimited === true, context?.timedRetries);
       if (!timing) return;
+      // The server retries this failure itself after a short backoff: keep the provider's
+      // launch pacing, but never hold the account or model for a window it reported.
+      if (
+        context?.softUsageLimits === true ||
+        ("failure" in item && item.failure.autoRetry === true)
+      ) {
+        const { key } = yield* accountKey(instanceId);
+        limit(
+          accountFor(launchKey(key, context?.model)),
+          yield* Clock.currentTimeMillis,
+          timing.until,
+        );
+        return yield* signal;
+      }
       const modelCooldown = context?.modelCooldown;
       const { at, until } = timing;
       const reset = modelCooldown
