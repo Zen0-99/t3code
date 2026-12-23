@@ -89,6 +89,8 @@ import * as EnvironmentHandlers from "./toolkits/environment/handlers.ts";
 import { ThemeToolkit } from "./toolkits/theme/tools.ts";
 import * as ThemeHandlers from "./toolkits/theme/handlers.ts";
 import { HomeWidgetToolkit } from "./toolkits/homeWidgets/tools.ts";
+import { UserTodoToolkit } from "./toolkits/userTodos/tools.ts";
+import * as UserTodoHandlers from "./toolkits/userTodos/handlers.ts";
 import * as HomeWidgetHandlers from "./toolkits/homeWidgets/handlers.ts";
 import { ProjectToolkit } from "./toolkits/project/tools.ts";
 import * as ProjectHandlers from "./toolkits/project/handlers.ts";
@@ -1662,6 +1664,8 @@ const layerHomeWidgetToolkit = Layer.unwrap(
   ),
 );
 
+const layerUserTodoToolkit = servedToolkitRegistration(UserTodoToolkit, UserTodoHandlers.layer);
+
 export const layerProjectRegistration = servedToolkitRegistration(
   ProjectToolkit,
   ProjectHandlers.layer,
@@ -1749,6 +1753,7 @@ export const layerTools = Layer.mergeAll(
   layerEnvironmentToolkit,
   layerThemeToolkit,
   layerHomeWidgetToolkit,
+  layerUserTodoToolkit,
   layerPreviewControlsRegistration,
   layerWorktreeToolkitRegistration,
   layerPullRequestsToolkit,

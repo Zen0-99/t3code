@@ -13365,6 +13365,66 @@
       }
     ]
   ],
+  "0a2309d36e98e7e3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Added to your to-do list ", ["count"], " time"],
+        "other": ["Added to your to-do list ", ["count"], " times"]
+      }
+    ]
+  ],
+  "928656599e9d9fd3": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to add to your to-do list ", ["count"], " time"],
+        "other": ["Tried to add to your to-do list ", ["count"], " times"]
+      }
+    ]
+  ],
+  "0821217d55d1bfa2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Listed to-do items ", ["count"], " time"],
+        "other": ["Listed to-do items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "1b7af28bb9931bbe": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to list to-do items ", ["count"], " time"],
+        "other": ["Tried to list to-do items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "c8c88e6ed758a3e2": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Updated a to-do item ", ["count"], " time"],
+        "other": ["Updated to-do items ", ["count"], " times"]
+      }
+    ]
+  ],
+  "24745d4090fa68b1": [
+    [
+      "count",
+      "plural",
+      {
+        "one": ["Tried to update a to-do item ", ["count"], " time"],
+        "other": ["Tried to update to-do items ", ["count"], " times"]
+      }
+    ]
+  ],
   "c2b9464a71145c2c": "选择小组件",
   "25bccb6a4e3571f5": "无法加载该线程。请检查其环境是否已连接。",
   "159da61a487ae4d0": ["已发送到 ", ["title"], "。"],

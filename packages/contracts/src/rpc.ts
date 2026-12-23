@@ -502,6 +502,14 @@ import {
   HomeWidgetListResult,
 } from "./homeWidget.ts";
 import {
+  UserTodoAnswerInput,
+  UserTodoError,
+  UserTodoListInput,
+  UserTodoListResult,
+  UserTodoMutationResult,
+  UserTodoSetStatusInput,
+} from "./userTodo.ts";
+import {
   SecretRequestAnswerInput,
   SecretRequestError,
   SecretStorePastedInput,
@@ -718,6 +726,9 @@ export const WS_METHODS = {
   homeWidgetsSubscribe: "homeWidgets.subscribe",
   homeWidgetsDelete: "homeWidgets.delete",
   homeWidgetsApplyEdits: "homeWidgets.applyEdits",
+  userTodosSubscribe: "userTodos.subscribe",
+  userTodosSetStatus: "userTodos.setStatus",
+  userTodosAnswer: "userTodos.answer",
   scheduledTasksUpsert: "scheduledTasks.upsert",
   scheduledTasksSetEnabled: "scheduledTasks.setEnabled",
   scheduledTasksDelete: "scheduledTasks.delete",
@@ -2717,6 +2728,25 @@ const WsHomeWidgetsApplyEditsRpc = Rpc.make(WS_METHODS.homeWidgetsApplyEdits, {
   error: Schema.Union([HomeWidgetError, EnvironmentAuthorizationError]),
 });
 
+const WsUserTodosSubscribeRpc = Rpc.make(WS_METHODS.userTodosSubscribe, {
+  payload: UserTodoListInput,
+  success: UserTodoListResult,
+  error: Schema.Union([UserTodoError, EnvironmentAuthorizationError]),
+  stream: true,
+});
+
+const WsUserTodosSetStatusRpc = Rpc.make(WS_METHODS.userTodosSetStatus, {
+  payload: UserTodoSetStatusInput,
+  success: UserTodoMutationResult,
+  error: Schema.Union([UserTodoError, EnvironmentAuthorizationError]),
+});
+
+const WsUserTodosAnswerRpc = Rpc.make(WS_METHODS.userTodosAnswer, {
+  payload: UserTodoAnswerInput,
+  success: UserTodoMutationResult,
+  error: Schema.Union([UserTodoError, EnvironmentAuthorizationError]),
+});
+
 const WsGuestShareCreateRpc = Rpc.make(WS_METHODS.guestShareCreate, {
   payload: GuestShareCreateInput,
   success: GuestShareCreateResult,
@@ -2880,6 +2910,9 @@ export const WsRpcGroup = RpcGroup.make(
   WsHomeWidgetsSubscribeRpc,
   WsHomeWidgetsDeleteRpc,
   WsHomeWidgetsApplyEditsRpc,
+  WsUserTodosSubscribeRpc,
+  WsUserTodosSetStatusRpc,
+  WsUserTodosAnswerRpc,
   WsScheduledTasksUpsertRpc,
   WsScheduledTasksSetEnabledRpc,
   WsScheduledTasksDeleteRpc,

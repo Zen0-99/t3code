@@ -8,6 +8,7 @@ export function ThreadDetailsSection({
   actions,
   separated = true,
   showHeading = true,
+  attention = false,
   children,
   ...props
 }: Omit<ComponentProps<"section">, "className" | "style" | "title" | "aria-labelledby"> & {
@@ -16,6 +17,8 @@ export function ThreadDetailsSection({
   actions?: ReactNode;
   separated?: boolean;
   showHeading?: boolean;
+  /** For a section that waits on the user: the heading takes row size and the warning colour. */
+  attention?: boolean;
 }) {
   return (
     <section
@@ -37,7 +40,10 @@ export function ThreadDetailsSection({
       >
         <h3
           id={headingId}
-          className="min-w-0 truncate text-2xs font-medium text-muted-foreground select-none"
+          className={cn(
+            "min-w-0 truncate font-medium select-none",
+            attention ? "text-xs text-warning-foreground" : "text-2xs text-muted-foreground",
+          )}
         >
           {title}
         </h3>

@@ -1730,6 +1730,10 @@ export function createServerEnvironmentAtoms<R, E>(
       label: "environment-data:server:scheduled-tasks:live",
       tag: WS_METHODS.scheduledTasksSubscribe,
     }),
+    userTodosLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
+      label: "environment-data:server:user-todos:live",
+      tag: WS_METHODS.userTodosSubscribe,
+    }),
     homeWidgetsLive: createEnvironmentRpcSubscriptionAtomFamily(runtime, {
       label: "environment-data:server:home-widgets:live",
       tag: WS_METHODS.homeWidgetsSubscribe,
@@ -2087,6 +2091,18 @@ export function createServerEnvironmentAtoms<R, E>(
     setScheduledTaskEnabled: createEnvironmentRpcCommand(runtime, {
       label: "environment-data:server:scheduled-task:set-enabled",
       tag: WS_METHODS.scheduledTasksSetEnabled,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    setUserTodoStatus: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:user-todo:set-status",
+      tag: WS_METHODS.userTodosSetStatus,
+      scheduler: configScheduler,
+      concurrency: configConcurrency,
+    }),
+    answerUserTodo: createEnvironmentRpcCommand(runtime, {
+      label: "environment-data:server:user-todo:answer",
+      tag: WS_METHODS.userTodosAnswer,
       scheduler: configScheduler,
       concurrency: configConcurrency,
     }),

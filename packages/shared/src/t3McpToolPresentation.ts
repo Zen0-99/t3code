@@ -60,6 +60,9 @@ export type T3McpToolSummaryAction =
   | "widget-set"
   | "widget-list"
   | "widget-delete"
+  | "todo-add"
+  | "todo-list"
+  | "todo-update"
   | "mcp-server-list"
   | "mcp-server-update"
   | "mcp-server-remove"
@@ -458,6 +461,9 @@ const T3_MCP_TOOL_DEFINITIONS = {
     ["Delete", "Deleting", "Deleted", "a Home Screen widget"],
     "widget-delete",
   ),
+  t3_todo_add: tool(["Add", "Adding", "Added", "to your to-do list"], "todo-add"),
+  t3_todo_list: tool(["List", "Listing", "Listed", "to-do items"], "todo-list"),
+  t3_todo_update: tool(["Update", "Updating", "Updated", "a to-do item"], "todo-update"),
   t3_mcp_servers_read: tool(["List", "Listing", "Listed", "MCP servers"], "mcp-server-list"),
   t3_mcp_server_update: tool(
     ["Set up", "Setting up", "Set up", "an MCP server"],

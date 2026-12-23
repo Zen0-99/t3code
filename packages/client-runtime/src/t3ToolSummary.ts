@@ -1666,6 +1666,75 @@ export function summarizeT3ToolCalls(
           );
       break;
     }
+    case "todo-add": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Added to your to-do list ${{ count }} time`,
+                other: part`Added to your to-do list ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to add to your to-do list ${{ count }} time`,
+                other: part`Tried to add to your to-do list ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "todo-list": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Listed to-do items ${{ count }} time`,
+                other: part`Listed to-do items ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to list to-do items ${{ count }} time`,
+                other: part`Tried to list to-do items ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
+    case "todo-update": {
+      const count = selected.length;
+      label = done
+        ? resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Updated a to-do item ${{ count }} time`,
+                other: part`Updated to-do items ${{ count }} times`,
+              },
+            )}`,
+          )
+        : resolve(
+            msg`${plural(
+              { count },
+              {
+                one: part`Tried to update a to-do item ${{ count }} time`,
+                other: part`Tried to update to-do items ${{ count }} times`,
+              },
+            )}`,
+          );
+      break;
+    }
     case "theme-set": {
       const count = selected.length;
       label = done

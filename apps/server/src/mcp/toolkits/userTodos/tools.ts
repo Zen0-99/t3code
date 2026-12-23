@@ -1,0 +1,106 @@
+import {
+  OrchestratorMcpFailure,
+  UserTodo,
+  UserTodoBody,
+  UserTodoId,
+  UserTodoKind,
+  UserTodoOptions,
+  UserTodoTitle,
+} from "@t3tools/contracts";
+import * as Schema from "effect/Schema";
+import { McpSchema, Tool, Toolkit } from "effect/ai";
+
+import * as ThreadManagementService from "../../../orchestration-v2/ThreadManagementService.ts";
+import * as UserTodos from "../../../userTodos.ts";
+import * as McpInvocationContext from "../../McpInvocationContext.ts";
+
+const shared = {
+  failure: OrchestratorMcpFailure,
+  failureMode: "return" as const,
+  dependencies: [
+    McpInvocationContext.McpInvocationContext,
+    ThreadManagementService.ThreadManagementService,
+    UserTodos.UserTodoService,
+  ],
+};
+
+const Files = Schema.Array(Schema.String).check(Schema.isMaxLength(8)).annotate({
+  description:
+    "Absolute paths of images, videos or documents to show. They are copied, so prefer this to linking them in body.",
+});
+
+const Item = Schema.Struct({
+  kind: UserTodoKind.annotate({
+    description: "decide: a choice to make. verify: check a result. do: a task only they can do.",
+  }),
+  title: UserTodoTitle.annotate({ description: "What is needed, in one line." }),
+  body: Schema.optional(
+    UserTodoBody.annotate({
+      description:
+        "Markdown. The reader may return days later: give the context, what to look at and what depends on it.",
+    }),
+  ),
+  options: Schema.optional(
+    UserTodoOptions.annotate({
+      description: "Answers to pick from, shown as buttons. Do not list them again in body.",
+    }),
+  ),
+  multiple: Schema.optional(
+    Schema.Boolean.annotate({ description: "true if several options may be picked." }),
+  ),
+  files: Schema.optional(Files),
+});
+
+// Items belong to the caller's thread and change nothing in its workspace, so read-only
+// sandboxes and plan mode may file them.
+const TodoAddTool = Tool.make("t3_todo_add", {
+  ...shared,
+  description:
+    "Add to the user's to-do list for this thread: decisions, checks and tasks only they can do that you are not waiting on. The list outlives the chat, and their answer arrives here as a message. Carry on with work that does not depend on it.",
+  parameters: Schema.Struct({
+    items: Schema.Array(Item).check(Schema.isMinLength(1), Schema.isMaxLength(10)),
+  }),
+  success: Schema.Struct({ ids: Schema.Array(UserTodoId) }),
+})
+  .annotate(Tool.Title, "Add to the user's to-do list")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, false)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromClientsAndSubagents);
+
+const TodoListTool = Tool.make("t3_todo_list", {
+  ...shared,
+  description: "This thread's to-do items for the user, with their status and answers.",
+  success: Schema.Struct({ todos: Schema.Array(UserTodo) }),
+})
+  .annotate(Tool.Title, "List to-do items")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromClientsAndSubagents);
+
+const TodoUpdateTool = Tool.make("t3_todo_update", {
+  ...shared,
+  description:
+    "Edit an open to-do item of this thread, or withdraw one that no longer matters. Only the user marks items done.",
+  parameters: Schema.Struct({
+    id: UserTodoId,
+    title: Schema.optional(UserTodoTitle),
+    body: Schema.optional(UserTodoBody),
+    options: Schema.optional(UserTodoOptions),
+    multiple: Schema.optional(Schema.Boolean),
+    files: Schema.optional(Files),
+    withdraw: Schema.optional(Schema.Boolean),
+  }),
+  success: Schema.Struct({ id: UserTodoId }),
+})
+  .annotate(Tool.Title, "Update a to-do item")
+  .annotate(Tool.Readonly, true)
+  .annotate(Tool.Destructive, false)
+  .annotate(Tool.Idempotent, true)
+  .annotate(Tool.OpenWorld, false)
+  .annotate(McpSchema.EnabledWhen, McpInvocationContext.hiddenFromClientsAndSubagents);
+
+export const UserTodoToolkit = Toolkit.make(TodoAddTool, TodoListTool, TodoUpdateTool);
