@@ -14,7 +14,7 @@ import {
   type UserTodoStatus,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { PaperclipIcon, XIcon } from "lucide-react";
+import { CircleCheckIcon, CircleIcon, CircleXIcon, PaperclipIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import { useAssetUrlState } from "../../assets/assetUrls";
@@ -33,6 +33,12 @@ import { CheckboxMark } from "../ui/checkbox";
 import { textDirection } from "~/textDirection";
 import { cn } from "../../lib/utils";
 import { useUserTodoKindLabel } from "./UserTodoRow";
+import {
+  draftAction,
+  EMPTY_USER_TODO_DRAFT,
+  type UserTodoDraft,
+  useUserTodoDrafts,
+} from "./userTodoDrafts";
 import type { ComposerFileAttachment, ComposerImageAttachment } from "../../composerDraftStore";
 import { Button } from "../ui/button";
 import {
@@ -105,15 +111,81 @@ const toComposerAttachment = (file: File): ComposerImageAttachment | ComposerFil
     : { ...fields, type: "file" };
 };
 
-/** Mounted only while an item is open, so its draft answer starts empty for each one. */
+const ACTION_ICON = {
+  answer: { Icon: CircleCheckIcon, className: "text-success-foreground" },
+  done: { Icon: CircleCheckIcon, className: "text-success-foreground" },
+  dismiss: { Icon: CircleXIcon, className: "text-muted-foreground" },
+} as const;
+
+/** The thread's open items, ticked as each is dealt with. */
+function ReplyList({
+  todos,
+  currentId,
+  drafts,
+  onSelect,
+}: {
+  readonly todos: ReadonlyArray<UserTodo>;
+  readonly currentId: UserTodo["id"];
+  readonly drafts: Partial<Record<UserTodo["id"], UserTodoDraft>>;
+  readonly onSelect: (id: UserTodo["id"]) => void;
+}) {
+  const gt = useGT();
+  const state = {
+    answer: gt`Answered`,
+    done: gt`Done`,
+    dismiss: gt`Dismissed`,
+  };
+  return (
+    <nav
+      aria-label={gt`Open to-do items`}
+      className="flex max-h-32 shrink-0 flex-col gap-0.5 overflow-y-auto border-b p-2 sm:max-h-none sm:w-52 sm:border-e sm:border-b-0"
+    >
+      {todos.map((item) => {
+        const action = draftAction(drafts[item.id] ?? EMPTY_USER_TODO_DRAFT);
+        const { Icon, className } = action
+          ? ACTION_ICON[action]
+          : { Icon: CircleIcon, className: "text-muted-foreground/50" };
+        return (
+          <button
+            key={item.id}
+            type="button"
+            aria-current={item.id === currentId ? "true" : undefined}
+            onClick={() => onSelect(item.id)}
+            className={cn(
+              "flex w-full cursor-pointer items-start gap-2 rounded-md px-2 py-1.5 text-left text-xs outline-none hover:bg-muted/50 focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+              item.id === currentId && "bg-muted",
+            )}
+          >
+            <Icon
+              aria-label={action ? state[action] : gt`Not dealt with`}
+              className={cn("size-4 shrink-0", className)}
+            />
+            <span className="line-clamp-2 min-w-0 break-words" dir={textDirection(item.title)}>
+              {item.title}
+            </span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+}
+
+/**
+ * One item, or every open item of its thread side by side. With several, Done, Dismiss and
+ * answers only mark the items; Send delivers them together as one message.
+ */
 export function UserTodoDialog({
   environmentId,
   todo,
+  openInThread,
+  onSelect,
   onClose,
   onOpenThread,
 }: {
   readonly environmentId: EnvironmentId;
   readonly todo: UserTodo;
+  readonly openInThread: ReadonlyArray<UserTodo>;
+  readonly onSelect: (id: UserTodo["id"]) => void;
   readonly onClose: () => void;
   readonly onOpenThread?: ((todo: UserTodo) => void) | undefined;
 }) {
@@ -122,27 +194,45 @@ export function UserTodoDialog({
   const canOperate = useAtomValue(serverEnvironment.answerUserTodo.permissionAtom(environmentId));
   const answerTodo = useAtomCommand(serverEnvironment.answerUserTodo, { label: "to-do answer" });
   const setStatus = useAtomCommand(serverEnvironment.setUserTodoStatus, { label: "to-do status" });
-  const [picked, setPicked] = useState<ReadonlyArray<string>>([]);
-  const toggle = (value: string) =>
-    setPicked((current) =>
-      current.includes(value)
-        ? current.filter((other) => other !== value)
-        : todo.multiple
-          ? [...current, value]
-          : [value],
-    );
-  const [note, setNote] = useState("");
-  const [files, setFiles] = useState<ReadonlyArray<File>>([]);
+  const drafts = useUserTodoDrafts((state) => state.drafts);
+  const update = useUserTodoDrafts((state) => state.update);
+  const clear = useUserTodoDrafts((state) => state.clear);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
   const disabled = busy || !canOperate;
   const kind = useUserTodoKindLabel(todo.kind);
-  // In the order offered, not the order clicked.
-  const chosen = todo.options.filter((value) => picked.includes(value)).join(", ");
-  const answer = [chosen, note.trim()].filter(Boolean).join("\n\n");
-  const hasAnswer = answer !== "" || files.length > 0;
+  const draft = drafts[todo.id] ?? EMPTY_USER_TODO_DRAFT;
+  const { picked, note, files, mark } = draft;
+  const batch = todo.status === "open" && openInThread.length > 1;
+  const action = draftAction(draft);
+  // What Send would deliver: every marked item of the list, or just this one.
+  const ready = (batch ? openInThread : [todo]).filter(
+    (item) => draftAction(drafts[item.id] ?? EMPTY_USER_TODO_DRAFT) !== null,
+  );
+  const patch = (change: Partial<UserTodoDraft>) => update(todo.id, () => change);
+  const toggle = (value: string) =>
+    patch({
+      picked: picked.includes(value)
+        ? picked.filter((other) => other !== value)
+        : todo.multiple
+          ? [...picked, value]
+          : [value],
+    });
   const addFiles = (added: ReadonlyArray<File>) =>
-    setFiles((current) => [...current, ...added].slice(0, 8));
+    patch({ files: [...files, ...added].slice(0, 8) });
+
+  const showNext = () => {
+    const at = openInThread.findIndex((item) => item.id === todo.id);
+    const next = [...openInThread.slice(at + 1), ...openInThread.slice(0, at)].find(
+      (item) => draftAction(drafts[item.id] ?? EMPTY_USER_TODO_DRAFT) === null,
+    );
+    if (next) onSelect(next.id);
+  };
+  const toggleMark = (value: "done" | "dismiss") => {
+    const set = mark !== value;
+    patch({ mark: set ? value : null });
+    if (set) showNext();
+  };
 
   const report = (error: unknown) => {
     toastManager.add(
@@ -158,185 +248,249 @@ export function UserTodoDialog({
     setBusy(true);
     const result = await setStatus({ environmentId, input: { id: todo.id, status } });
     setBusy(false);
-    if (result._tag !== "Failure") return onClose();
+    if (result._tag !== "Failure") {
+      clear([todo.id]);
+      return onClose();
+    }
     if (!isAtomCommandInterrupted(result)) report(squashAtomCommandFailure(result));
   };
 
   const send = async () => {
     setBusy(true);
-    const images = files.map(toComposerAttachment);
-    for (const image of images) startAttachmentUpload({ environmentId, image });
-    await awaitAttachmentUploads(images.map((image) => image.id));
-    const attachments = getUploadedAttachments({ environmentId, images });
-    if (attachments === null) {
-      for (const image of images) releaseAttachmentUpload(image.id);
-      setBusy(false);
-      return report(new Error(gt`A file did not upload.`));
-    }
-    const result = await answerTodo({
-      environmentId,
-      input: { id: todo.id, text: answer, attachments },
+    const prepared = ready.map((item) => {
+      const itemDraft = drafts[item.id] ?? EMPTY_USER_TODO_DRAFT;
+      // In the order offered, not the order clicked.
+      const chosen = item.options.filter((value) => itemDraft.picked.includes(value)).join(", ");
+      return {
+        id: item.id,
+        action: draftAction(itemDraft)!,
+        text: [chosen, itemDraft.note.trim()].filter(Boolean).join("\n\n"),
+        images: itemDraft.files.map(toComposerAttachment),
+      };
     });
-    for (const image of images) releaseAttachmentUpload(image.id);
-    setBusy(false);
-    if (result._tag !== "Failure") return onClose();
+    const uploads = prepared.flatMap((reply) => reply.images);
+    for (const image of uploads) startAttachmentUpload({ environmentId, image });
+    await awaitAttachmentUploads(uploads.map((image) => image.id));
+    const release = () => {
+      for (const image of uploads) releaseAttachmentUpload(image.id);
+      setBusy(false);
+    };
+    const replies = [];
+    for (const { images, ...reply } of prepared) {
+      const attachments = getUploadedAttachments({ environmentId, images });
+      if (attachments === null) {
+        release();
+        return report(new Error(gt`A file did not upload.`));
+      }
+      replies.push({ ...reply, attachments });
+    }
+    const result = await answerTodo({ environmentId, input: { replies } });
+    release();
+    if (result._tag !== "Failure") {
+      clear(replies.map((reply) => reply.id));
+      return onClose();
+    }
     if (!isAtomCommandInterrupted(result)) report(squashAtomCommandFailure(result));
   };
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogPopup>
-        <DialogHeader>
-          <DialogTitle>{todo.title}</DialogTitle>
-          <DialogDescription>
-            {kind}
-            {" · "}
-            {onOpenThread ? (
-              <button type="button" className="underline" onClick={() => onOpenThread(todo)}>
-                {todo.threadTitle}
-              </button>
-            ) : (
-              todo.threadTitle
-            )}
-          </DialogDescription>
-        </DialogHeader>
-        <DialogPanel>
-          <div className="flex flex-col gap-3">
-            {todo.body ? (
-              <ChatMarkdown
-                text={todo.body}
-                cwd={undefined}
-                threadRef={scopeThreadRef(environmentId, todo.threadId)}
-              />
-            ) : null}
-            {todo.attachments.map((attachment) => (
-              <TodoAttachment
-                key={attachment.id}
-                environmentId={environmentId}
-                attachment={attachment}
-              />
-            ))}
-            {todo.answer ? (
-              <p className="text-muted-foreground text-sm">
-                <T>Your answer:</T> {todo.answer}
-              </p>
-            ) : null}
-            {todo.status === "open" && todo.options.length > 0 ? (
-              <div
-                role="group"
-                aria-label={gt`Answer choices`}
-                // At most three across; the rest wrap into rows.
-                className={cn(
-                  "grid grid-cols-1 gap-2",
-                  todo.options.length === 2 && "sm:grid-cols-2",
-                  todo.options.length > 2 && "sm:grid-cols-3",
+      <DialogPopup className={batch ? "max-w-3xl" : undefined}>
+        <div className="flex min-h-0 flex-col sm:flex-row">
+          {batch ? (
+            <ReplyList
+              todos={openInThread}
+              currentId={todo.id}
+              drafts={drafts}
+              onSelect={onSelect}
+            />
+          ) : null}
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+            <DialogHeader>
+              <DialogTitle>{todo.title}</DialogTitle>
+              <DialogDescription>
+                {kind}
+                {" · "}
+                {onOpenThread ? (
+                  <button type="button" className="underline" onClick={() => onOpenThread(todo)}>
+                    {todo.threadTitle}
+                  </button>
+                ) : (
+                  todo.threadTitle
                 )}
-              >
-                {todo.options.map((value) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={picked.includes(value)}
-                    disabled={disabled}
-                    // Pressing a chosen one again clears it.
-                    onClick={() => toggle(value)}
+              </DialogDescription>
+            </DialogHeader>
+            <DialogPanel>
+              <div className="flex flex-col gap-3">
+                {todo.body ? (
+                  <ChatMarkdown
+                    text={todo.body}
+                    cwd={undefined}
+                    threadRef={scopeThreadRef(environmentId, todo.threadId)}
+                  />
+                ) : null}
+                {todo.attachments.map((attachment) => (
+                  <TodoAttachment
+                    key={attachment.id}
+                    environmentId={environmentId}
+                    attachment={attachment}
+                  />
+                ))}
+                {todo.answer ? (
+                  <p className="text-muted-foreground text-sm">
+                    <T>Your answer:</T> {todo.answer}
+                  </p>
+                ) : null}
+                {todo.status === "open" && todo.options.length > 0 ? (
+                  <div
+                    role="group"
+                    aria-label={gt`Answer choices`}
+                    // At most three across; the rest wrap into rows.
                     className={cn(
-                      "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-md border px-2.5 py-2 text-left outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-primary/25 focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50",
-                      picked.includes(value)
-                        ? "border-primary bg-primary/10 text-foreground"
-                        : "border-border text-foreground/70 hover:bg-muted/30",
+                      "grid grid-cols-1 gap-2",
+                      todo.options.length === 2 && "sm:grid-cols-2",
+                      todo.options.length > 2 && "sm:grid-cols-3",
                     )}
                   >
-                    <span className="pointer-events-none flex h-5 shrink-0 items-center">
-                      {todo.multiple ? (
-                        <CheckboxMark checked={picked.includes(value)} variant="contrast" />
-                      ) : (
-                        <OptionRadio checked={picked.includes(value)} />
-                      )}
-                    </span>
-                    <span
-                      className="min-w-0 text-sm font-medium break-words"
-                      dir={textDirection(value)}
-                    >
-                      {value}
-                    </span>
-                  </button>
-                ))}
+                    {todo.options.map((value) => (
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={picked.includes(value)}
+                        disabled={disabled}
+                        // Pressing a chosen one again clears it.
+                        onClick={() => toggle(value)}
+                        className={cn(
+                          "flex min-w-0 cursor-pointer items-start gap-2.5 rounded-md border px-2.5 py-2 text-left outline-none transition-colors duration-150 focus-visible:ring-1 focus-visible:ring-primary/25 focus-visible:ring-inset disabled:cursor-not-allowed disabled:opacity-50",
+                          picked.includes(value)
+                            ? "border-primary bg-primary/10 text-foreground"
+                            : "border-border text-foreground/70 hover:bg-muted/30",
+                        )}
+                      >
+                        <span className="pointer-events-none flex h-5 shrink-0 items-center">
+                          {todo.multiple ? (
+                            <CheckboxMark checked={picked.includes(value)} variant="contrast" />
+                          ) : (
+                            <OptionRadio checked={picked.includes(value)} />
+                          )}
+                        </span>
+                        <span
+                          className="min-w-0 text-sm font-medium break-words"
+                          dir={textDirection(value)}
+                        >
+                          {value}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+                {todo.status === "open" ? (
+                  <div>
+                    <Textarea
+                      aria-label={gt`Your answer`}
+                      placeholder={todo.options.length > 0 ? gt`Add a note` : gt`Your answer`}
+                      value={note}
+                      onChange={(event) => patch({ note: event.target.value })}
+                      onPaste={(event) => {
+                        const pasted = [...event.clipboardData.files];
+                        if (pasted.length === 0) return;
+                        event.preventDefault();
+                        addFiles(pasted);
+                      }}
+                    />
+                    <div className="mt-1 flex flex-wrap items-center gap-1">
+                      <Button
+                        variant="ghost-muted"
+                        size="xs"
+                        disabled={disabled}
+                        onClick={() => fileInput.current?.click()}
+                      >
+                        <PaperclipIcon />
+                        <T>Attach</T>
+                      </Button>
+                      {files.map((file, index) => (
+                        <Button
+                          key={`${file.name}-${file.lastModified}-${file.size}`}
+                          variant="secondary"
+                          size="xs"
+                          aria-label={gt`Remove ${{ name: file.name }}`}
+                          disabled={disabled}
+                          onClick={() => patch({ files: files.filter((_, at) => at !== index) })}
+                        >
+                          {file.name}
+                          <XIcon />
+                        </Button>
+                      ))}
+                    </div>
+                    <input
+                      ref={fileInput}
+                      type="file"
+                      multiple
+                      hidden
+                      onChange={(event) => {
+                        const picked = [...(event.target.files ?? [])];
+                        event.target.value = "";
+                        addFiles(picked);
+                      }}
+                    />
+                  </div>
+                ) : null}
               </div>
-            ) : null}
-            {todo.status === "open" ? (
-              <div>
-                <Textarea
-                  aria-label={gt`Your answer`}
-                  placeholder={todo.options.length > 0 ? gt`Add a note` : gt`Your answer`}
-                  value={note}
-                  onChange={(event) => setNote(event.target.value)}
-                  onPaste={(event) => {
-                    const pasted = [...event.clipboardData.files];
-                    if (pasted.length === 0) return;
-                    event.preventDefault();
-                    addFiles(pasted);
-                  }}
-                />
-                <div className="mt-1 flex flex-wrap items-center gap-1">
+            </DialogPanel>
+            <DialogFooter>
+              {batch ? (
+                <>
                   <Button
-                    variant="ghost-muted"
-                    size="xs"
+                    variant="ghost"
+                    aria-pressed={mark === "dismiss"}
                     disabled={disabled}
-                    onClick={() => fileInput.current?.click()}
+                    onClick={() => toggleMark("dismiss")}
                   >
-                    <PaperclipIcon />
-                    <T>Attach</T>
+                    {mark === "dismiss" ? <T>Keep</T> : <T>Dismiss</T>}
                   </Button>
-                  {files.map((file, index) => (
-                    <Button
-                      key={`${file.name}-${file.lastModified}-${file.size}`}
-                      variant="secondary"
-                      size="xs"
-                      aria-label={gt`Remove ${{ name: file.name }}`}
-                      disabled={disabled}
-                      onClick={() => setFiles(files.filter((_, at) => at !== index))}
-                    >
-                      {file.name}
-                      <XIcon />
+                  {action === "answer" ? (
+                    <Button variant="outline" disabled={disabled} onClick={showNext}>
+                      <T>Next</T>
                     </Button>
-                  ))}
-                </div>
-                <input
-                  ref={fileInput}
-                  type="file"
-                  multiple
-                  hidden
-                  onChange={(event) => {
-                    const picked = [...(event.target.files ?? [])];
-                    event.target.value = "";
-                    addFiles(picked);
-                  }}
-                />
-              </div>
-            ) : null}
+                  ) : (
+                    <Button
+                      variant="outline"
+                      aria-pressed={mark === "done"}
+                      disabled={disabled}
+                      onClick={() => toggleMark("done")}
+                    >
+                      {mark === "done" ? <T>Not done</T> : <T>Done</T>}
+                    </Button>
+                  )}
+                  <Button disabled={disabled || ready.length === 0} onClick={send}>
+                    {gt`Send ${{ count: ready.length }} of ${{ total: openInThread.length }}`}
+                  </Button>
+                </>
+              ) : todo.status === "open" ? (
+                <>
+                  <Button
+                    variant="ghost"
+                    disabled={disabled}
+                    onClick={() => changeStatus("dismissed")}
+                  >
+                    <T>Dismiss</T>
+                  </Button>
+                  {/* One main action: it sends what was written, else just closes the item. */}
+                  <Button
+                    disabled={disabled}
+                    onClick={() => (action === "answer" ? send() : changeStatus("done"))}
+                  >
+                    {action === "answer" ? <T>Send answer</T> : <T>Mark done</T>}
+                  </Button>
+                </>
+              ) : (
+                <Button variant="outline" disabled={disabled} onClick={() => changeStatus("open")}>
+                  <T>Reopen</T>
+                </Button>
+              )}
+            </DialogFooter>
           </div>
-        </DialogPanel>
-        <DialogFooter>
-          {todo.status === "open" ? (
-            <>
-              <Button variant="ghost" disabled={disabled} onClick={() => changeStatus("dismissed")}>
-                <T>Dismiss</T>
-              </Button>
-              {/* One main action: it sends what was written, else just closes the item. */}
-              <Button
-                disabled={disabled}
-                onClick={() => (hasAnswer ? send() : changeStatus("done"))}
-              >
-                {hasAnswer ? <T>Send answer</T> : <T>Mark done</T>}
-              </Button>
-            </>
-          ) : (
-            <Button variant="outline" disabled={disabled} onClick={() => changeStatus("open")}>
-              <T>Reopen</T>
-            </Button>
-          )}
-        </DialogFooter>
+        </div>
       </DialogPopup>
     </Dialog>
   );

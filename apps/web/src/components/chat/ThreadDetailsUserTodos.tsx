@@ -41,9 +41,10 @@ export function ThreadDetailsUserTodos({
 
   const dialog = selected ? (
     <UserTodoDialog
-      key={selected.id}
       environmentId={environmentId}
       todo={selected}
+      openInThread={open}
+      onSelect={setOpenId}
       onClose={() => setOpenId(null)}
     />
   ) : null;

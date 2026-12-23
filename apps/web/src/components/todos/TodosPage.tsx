@@ -88,9 +88,10 @@ function EnvironmentTodos({
       ) : null}
       {selected ? (
         <UserTodoDialog
-          key={selected.id}
           environmentId={environmentId}
           todo={selected}
+          openInThread={open.filter((todo) => todo.threadId === selected.threadId)}
+          onSelect={setOpenId}
           onClose={() => setOpenId(null)}
           onOpenThread={openThread}
         />

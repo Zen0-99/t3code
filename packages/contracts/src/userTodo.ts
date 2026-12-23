@@ -56,11 +56,22 @@ export type UserTodoListResult = typeof UserTodoListResult.Type;
 export const UserTodoSetStatusInput = Schema.Struct({ id: UserTodoId, status: UserTodoStatus });
 export type UserTodoSetStatusInput = typeof UserTodoSetStatusInput.Type;
 
-export const UserTodoAnswerInput = Schema.Struct({
+export const UserTodoReply = Schema.Struct({
   id: UserTodoId,
+  /** answer: text or files for the agent. done and dismiss: closed, and the message says so. */
+  action: Schema.Literals(["answer", "done", "dismiss"]),
   text: Schema.String.check(Schema.isMaxLength(20_000)),
   /** Pending uploads, claimed for the item's thread when the answer is sent. */
   attachments: Schema.Array(ChatAttachment).check(Schema.isMaxLength(8)),
+});
+export type UserTodoReply = typeof UserTodoReply.Type;
+
+/** Replies to open items of one thread, which reach it as a single message. */
+export const UserTodoAnswerInput = Schema.Struct({
+  replies: Schema.Array(UserTodoReply).check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(USER_TODO_MAX_OPEN_PER_THREAD),
+  ),
 });
 export type UserTodoAnswerInput = typeof UserTodoAnswerInput.Type;
 
