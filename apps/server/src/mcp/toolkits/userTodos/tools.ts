@@ -26,7 +26,7 @@ const shared = {
 
 const Files = Schema.Array(Schema.String).check(Schema.isMaxLength(8)).annotate({
   description:
-    "Absolute paths of images, videos or documents to show. They are copied, so prefer this to linking them in body.",
+    "Absolute paths of images, videos, documents or self-contained HTML pages (interactive ones too) to show in the item. They are copied, so prefer this to linking them in body.",
 });
 
 const Item = Schema.Struct({

@@ -5,8 +5,8 @@ import {
   squashAtomCommandFailure,
 } from "@t3tools/client-runtime/state/runtime";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
+import { embedMarkdownMediaLinks } from "@t3tools/client-runtime/markdown-images";
 import {
-  type ChatAttachment,
   type EnvironmentId,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
@@ -17,7 +17,6 @@ import { T, useGT, useMessages } from "gt-react";
 import { CircleCheckIcon, CircleIcon, CircleXIcon, PaperclipIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
-import { useAssetUrlState } from "../../assets/assetUrls";
 import {
   awaitAttachmentUploads,
   getUploadedAttachments,
@@ -28,10 +27,12 @@ import { randomUUID } from "../../lib/utils";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
+import { threadPanelRoot } from "../chat/ChatMarkdownMedia";
 import { OptionRadio } from "../chat/ComposerPendingUserInputPanel";
 import { CheckboxMark } from "../ui/checkbox";
 import { textDirection } from "~/textDirection";
 import { cn } from "../../lib/utils";
+import { TodoAttachment } from "./TodoAttachment";
 import { useUserTodoKindLabel } from "./UserTodoRow";
 import {
   draftAction,
@@ -52,49 +53,6 @@ import {
 } from "../ui/dialog";
 import { Textarea } from "../ui/textarea";
 import { stackedThreadToast, toastManager } from "../ui/toast";
-
-function TodoAttachment({
-  environmentId,
-  attachment,
-}: {
-  readonly environmentId: EnvironmentId;
-  readonly attachment: ChatAttachment;
-}) {
-  const asset = useAssetUrlState(environmentId, {
-    _tag: "attachment",
-    attachmentId: attachment.id,
-    fileName: attachment.name,
-    mimeType: attachment.mimeType,
-    // Without this an SVG or PDF is served as a download and cannot be shown.
-    ...(attachment.mimeType.startsWith("image/") || attachment.mimeType === "application/pdf"
-      ? { disposition: "inline" as const }
-      : {}),
-  });
-  if (asset._tag !== "Success") {
-    return <p className="text-muted-foreground text-xs">{attachment.name}</p>;
-  }
-  if (attachment.mimeType.startsWith("image/")) {
-    return (
-      <a href={asset.url} target="_blank" rel="noreferrer">
-        <img src={asset.url} alt={attachment.name} className="max-h-96 rounded-md border" />
-      </a>
-    );
-  }
-  if (attachment.mimeType.startsWith("video/")) {
-    return <video src={asset.url} controls preload="metadata" className="max-h-96 rounded-md" />;
-  }
-  return (
-    <a
-      href={asset.url}
-      target="_blank"
-      rel="noreferrer"
-      className="text-primary text-sm underline"
-      download={attachment.name}
-    >
-      {attachment.name}
-    </a>
-  );
-}
 
 const toComposerAttachment = (file: File): ComposerImageAttachment | ComposerFileAttachment => {
   const fields = {
@@ -325,8 +283,8 @@ export function UserTodoDialog({
               <div className="flex flex-col gap-3">
                 {todo.body ? (
                   <ChatMarkdown
-                    text={todo.body}
-                    cwd={undefined}
+                    text={embedMarkdownMediaLinks(todo.body)}
+                    cwd={threadPanelRoot(scopeThreadRef(environmentId, todo.threadId))}
                     threadRef={scopeThreadRef(environmentId, todo.threadId)}
                   />
                 ) : null}
@@ -334,6 +292,7 @@ export function UserTodoDialog({
                   <TodoAttachment
                     key={attachment.id}
                     environmentId={environmentId}
+                    threadId={todo.threadId}
                     attachment={attachment}
                   />
                 ))}
