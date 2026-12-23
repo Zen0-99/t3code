@@ -295,7 +295,8 @@ export function UserTodoDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogPopup className={batch ? "max-w-3xl" : undefined}>
+      {/* Long bodies scroll inside the panel instead of stretching the dialog to the window edges. */}
+      <DialogPopup className={cn("sm:max-h-[min(40rem,80dvh)]", batch && "max-w-3xl")}>
         <div className="flex min-h-0 flex-col sm:flex-row">
           {batch ? (
             <ReplyList
