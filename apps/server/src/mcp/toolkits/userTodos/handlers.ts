@@ -32,7 +32,17 @@ export const layer = McpToolAccess.toLayer(UserTodoToolkit, {
           })),
         })
         .pipe(Effect.mapError(toFailure));
-      return { ids };
+      // What became of earlier items, which saves a t3_todo_list call.
+      const listed = yield* todos.listThread(threadId).pipe(Effect.mapError(toFailure));
+      const before = listed.todos.filter((todo) => !ids.includes(todo.id));
+      const closed = before
+        .filter((todo) => todo.status !== "open")
+        .toSorted((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+        .slice(0, 10);
+      const earlier = [...before.filter((todo) => todo.status === "open"), ...closed].map(
+        ({ id, title, status }) => ({ id, title, status }),
+      );
+      return { ids, earlier };
     }),
   ),
   t3_todo_list: McpToolAccess.readsAsCaller(() =>

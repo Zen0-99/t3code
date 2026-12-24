@@ -14,7 +14,7 @@ import {
   type UserTodoStatus,
 } from "@t3tools/contracts";
 import { T, useGT, useMessages } from "gt-react";
-import { CircleCheckIcon, CircleIcon, CircleXIcon, PaperclipIcon, XIcon } from "lucide-react";
+import { CircleCheckIcon, CircleIcon, PaperclipIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";
 
 import {
@@ -35,8 +35,8 @@ import { cn } from "../../lib/utils";
 import { TodoAttachment } from "./TodoAttachment";
 import { useUserTodoKindLabel } from "./UserTodoRow";
 import {
-  draftAction,
   EMPTY_USER_TODO_DRAFT,
+  hasAnswer,
   type UserTodoDraft,
   useUserTodoDrafts,
 } from "./userTodoDrafts";
@@ -69,13 +69,7 @@ const toComposerAttachment = (file: File): ComposerImageAttachment | ComposerFil
     : { ...fields, type: "file" };
 };
 
-const ACTION_ICON = {
-  answer: { Icon: CircleCheckIcon, className: "text-success-foreground" },
-  done: { Icon: CircleCheckIcon, className: "text-success-foreground" },
-  dismiss: { Icon: CircleXIcon, className: "text-muted-foreground" },
-} as const;
-
-/** The thread's open items, ticked as each is dealt with. */
+/** The thread's open items, ticked as each is answered. */
 function ReplyList({
   todos,
   currentId,
@@ -88,21 +82,14 @@ function ReplyList({
   readonly onSelect: (id: UserTodo["id"]) => void;
 }) {
   const gt = useGT();
-  const state = {
-    answer: gt`Answered`,
-    done: gt`Done`,
-    dismiss: gt`Dismissed`,
-  };
   return (
     <nav
       aria-label={gt`Open to-do items`}
       className="flex max-h-32 shrink-0 flex-col gap-0.5 overflow-y-auto border-b p-2 sm:max-h-none sm:w-52 sm:border-e sm:border-b-0"
     >
       {todos.map((item) => {
-        const action = draftAction(drafts[item.id] ?? EMPTY_USER_TODO_DRAFT);
-        const { Icon, className } = action
-          ? ACTION_ICON[action]
-          : { Icon: CircleIcon, className: "text-muted-foreground/50" };
+        const answered = hasAnswer(drafts[item.id] ?? EMPTY_USER_TODO_DRAFT);
+        const Icon = answered ? CircleCheckIcon : CircleIcon;
         return (
           <button
             key={item.id}
@@ -115,8 +102,11 @@ function ReplyList({
             )}
           >
             <Icon
-              aria-label={action ? state[action] : gt`Not dealt with`}
-              className={cn("size-4 shrink-0", className)}
+              aria-label={answered ? gt`Answered` : gt`Not answered`}
+              className={cn(
+                "size-4 shrink-0",
+                answered ? "text-success-foreground" : "text-muted-foreground/50",
+              )}
             />
             <span className="line-clamp-2 min-w-0 break-words" dir={textDirection(item.title)}>
               {item.title}
@@ -129,8 +119,8 @@ function ReplyList({
 }
 
 /**
- * One item, or every open item of its thread side by side. With several, Done, Dismiss and
- * answers only mark the items; Send delivers them together as one message.
+ * One item, or every open item of its thread side by side. Done and Dismiss close an item
+ * without telling the thread; Send delivers the answers together as one message.
  */
 export function UserTodoDialog({
   environmentId,
@@ -160,12 +150,12 @@ export function UserTodoDialog({
   const disabled = busy || !canOperate;
   const kind = useUserTodoKindLabel(todo.kind);
   const draft = drafts[todo.id] ?? EMPTY_USER_TODO_DRAFT;
-  const { picked, note, files, mark } = draft;
+  const { picked, note, files } = draft;
   const batch = todo.status === "open" && openInThread.length > 1;
-  const action = draftAction(draft);
-  // What Send would deliver: every marked item of the list, or just this one.
-  const ready = (batch ? openInThread : [todo]).filter(
-    (item) => draftAction(drafts[item.id] ?? EMPTY_USER_TODO_DRAFT) !== null,
+  const answered = hasAnswer(draft);
+  // What Send would deliver: every answered item of the list, or just this one.
+  const ready = (batch ? openInThread : [todo]).filter((item) =>
+    hasAnswer(drafts[item.id] ?? EMPTY_USER_TODO_DRAFT),
   );
   const patch = (change: Partial<UserTodoDraft>) => update(todo.id, () => change);
   const toggle = (value: string) =>
@@ -179,17 +169,12 @@ export function UserTodoDialog({
   const addFiles = (added: ReadonlyArray<File>) =>
     patch({ files: [...files, ...added].slice(0, 8) });
 
+  // The open items after this one, wrapping around.
+  const at = openInThread.findIndex((item) => item.id === todo.id);
+  const others = [...openInThread.slice(at + 1), ...openInThread.slice(0, at)];
+  const unanswered = others.find((item) => !hasAnswer(drafts[item.id] ?? EMPTY_USER_TODO_DRAFT));
   const showNext = () => {
-    const at = openInThread.findIndex((item) => item.id === todo.id);
-    const next = [...openInThread.slice(at + 1), ...openInThread.slice(0, at)].find(
-      (item) => draftAction(drafts[item.id] ?? EMPTY_USER_TODO_DRAFT) === null,
-    );
-    if (next) onSelect(next.id);
-  };
-  const toggleMark = (value: "done" | "dismiss") => {
-    const set = mark !== value;
-    patch({ mark: set ? value : null });
-    if (set) showNext();
+    if (unanswered) onSelect(unanswered.id);
   };
 
   const report = (error: unknown) => {
@@ -208,7 +193,9 @@ export function UserTodoDialog({
     setBusy(false);
     if (result._tag !== "Failure") {
       clear([todo.id]);
-      return onClose();
+      // With more of the thread's items open, carry on to the next.
+      const next = batch && status !== "open" ? (unanswered ?? others[0]) : undefined;
+      return next ? onSelect(next.id) : onClose();
     }
     if (!isAtomCommandInterrupted(result)) report(squashAtomCommandFailure(result));
   };
@@ -221,7 +208,7 @@ export function UserTodoDialog({
       const chosen = item.options.filter((value) => itemDraft.picked.includes(value)).join(", ");
       return {
         id: item.id,
-        action: draftAction(itemDraft)!,
+        action: "answer" as const,
         text: [chosen, itemDraft.note.trim()].filter(Boolean).join("\n\n"),
         images: itemDraft.files.map(toComposerAttachment),
       };
@@ -402,24 +389,22 @@ export function UserTodoDialog({
                 <>
                   <Button
                     variant="ghost"
-                    aria-pressed={mark === "dismiss"}
                     disabled={disabled}
-                    onClick={() => toggleMark("dismiss")}
+                    onClick={() => changeStatus("dismissed")}
                   >
-                    {mark === "dismiss" ? <T>Keep</T> : <T>Dismiss</T>}
+                    <T>Dismiss</T>
                   </Button>
-                  {action === "answer" ? (
+                  {answered ? (
                     <Button variant="outline" disabled={disabled} onClick={showNext}>
                       <T>Next</T>
                     </Button>
                   ) : (
                     <Button
                       variant="outline"
-                      aria-pressed={mark === "done"}
                       disabled={disabled}
-                      onClick={() => toggleMark("done")}
+                      onClick={() => changeStatus("done")}
                     >
-                      {mark === "done" ? <T>Not done</T> : <T>Done</T>}
+                      <T>Mark done</T>
                     </Button>
                   )}
                   <Button disabled={disabled || ready.length === 0} onClick={send}>
@@ -438,9 +423,9 @@ export function UserTodoDialog({
                   {/* One main action: it sends what was written, else just closes the item. */}
                   <Button
                     disabled={disabled}
-                    onClick={() => (action === "answer" ? send() : changeStatus("done"))}
+                    onClick={() => (answered ? send() : changeStatus("done"))}
                   >
-                    {action === "answer" ? <T>Send answer</T> : <T>Mark done</T>}
+                    {answered ? <T>Send answer</T> : <T>Mark done</T>}
                   </Button>
                 </>
               ) : (

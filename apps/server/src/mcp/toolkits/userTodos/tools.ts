@@ -5,6 +5,7 @@ import {
   UserTodoId,
   UserTodoKind,
   UserTodoOptions,
+  UserTodoStatus,
   UserTodoTitle,
 } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
@@ -56,11 +57,16 @@ const Item = Schema.Struct({
 const TodoAddTool = Tool.make("t3_todo_add", {
   ...shared,
   description:
-    "Add to the user's to-do list for this thread: decisions, checks and tasks only they can do that you are not waiting on. The list outlives the chat, and their answer arrives here as a message. Carry on with work that does not depend on it.",
+    "Add to the user's to-do list for this thread: decisions, checks and tasks only they can do that you are not waiting on. The list outlives the chat. An answer they write arrives here as a message; marking done or dismissing sends nothing, so read the status of the earlier items returned and withdraw stale ones. Carry on with work that does not depend on it.",
   parameters: Schema.Struct({
     items: Schema.Array(Item).check(Schema.isMinLength(1), Schema.isMaxLength(10)),
   }),
-  success: Schema.Struct({ ids: Schema.Array(UserTodoId) }),
+  success: Schema.Struct({
+    ids: Schema.Array(UserTodoId),
+    earlier: Schema.Array(
+      Schema.Struct({ id: UserTodoId, title: UserTodoTitle, status: UserTodoStatus }),
+    ),
+  }),
 })
   .annotate(Tool.Title, "Add to the user's to-do list")
   .annotate(Tool.Readonly, true)
