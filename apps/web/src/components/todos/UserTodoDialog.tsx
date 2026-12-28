@@ -24,6 +24,11 @@ import {
   startAttachmentUpload,
 } from "../../lib/attachmentUploadQueue";
 import { randomUUID } from "../../lib/utils";
+import {
+  TextFieldDictationCover,
+  TextFieldSpeechControls,
+  useTextFieldSpeech,
+} from "../../speech/useTextFieldSpeech";
 import { serverEnvironment } from "../../state/server";
 import { useAtomCommand } from "../../state/use-atom-command";
 import ChatMarkdown from "../ChatMarkdown";
@@ -74,11 +79,13 @@ function ReplyList({
   todos,
   currentId,
   drafts,
+  disabled,
   onSelect,
 }: {
   readonly todos: ReadonlyArray<UserTodo>;
   readonly currentId: UserTodo["id"];
   readonly drafts: Partial<Record<UserTodo["id"], UserTodoDraft>>;
+  readonly disabled: boolean;
   readonly onSelect: (id: UserTodo["id"]) => void;
 }) {
   const gt = useGT();
@@ -94,6 +101,7 @@ function ReplyList({
           <button
             key={item.id}
             type="button"
+            disabled={disabled}
             aria-current={item.id === currentId ? "true" : undefined}
             onClick={() => onSelect(item.id)}
             className={cn(
@@ -147,10 +155,21 @@ export function UserTodoDialog({
   const clear = useUserTodoDrafts((state) => state.clear);
   const [busy, setBusy] = useState(false);
   const fileInput = useRef<HTMLInputElement>(null);
-  const disabled = busy || !canOperate;
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
   const kind = useUserTodoKindLabel(todo.kind);
   const draft = drafts[todo.id] ?? EMPTY_USER_TODO_DRAFT;
   const { picked, note, files } = draft;
+  const speech = useTextFieldSpeech({
+    environmentId,
+    projectId: todo.projectId,
+    ownerKey: JSON.stringify(["user-todo", environmentId, todo.id]),
+    text: note,
+    textareaRef,
+    onTextChange: (text) => update(todo.id, () => ({ note: text })),
+    disabled: !canOperate || todo.status !== "open",
+  });
+  // Nothing closes or changes item while words are still on their way into the box.
+  const disabled = busy || !canOperate || speech.blocksSubmission;
   const batch = todo.status === "open" && openInThread.length > 1;
   const answered = hasAnswer(draft);
   // What Send would deliver: every answered item of the list, or just this one.
@@ -248,6 +267,7 @@ export function UserTodoDialog({
               todos={openInThread}
               currentId={todo.id}
               drafts={drafts}
+              disabled={speech.blocksSubmission}
               onSelect={onSelect}
             />
           ) : null}
@@ -333,18 +353,22 @@ export function UserTodoDialog({
                 ) : null}
                 {todo.status === "open" ? (
                   <div>
-                    <Textarea
-                      aria-label={gt`Your answer`}
-                      placeholder={todo.options.length > 0 ? gt`Add a note` : gt`Your answer`}
-                      value={note}
-                      onChange={(event) => patch({ note: event.target.value })}
-                      onPaste={(event) => {
-                        const pasted = [...event.clipboardData.files];
-                        if (pasted.length === 0) return;
-                        event.preventDefault();
-                        addFiles(pasted);
-                      }}
-                    />
+                    <TextFieldDictationCover speech={speech}>
+                      <Textarea
+                        ref={textareaRef}
+                        aria-label={gt`Your answer`}
+                        placeholder={todo.options.length > 0 ? gt`Add a note` : gt`Your answer`}
+                        value={note}
+                        readOnly={speech.freezesEditor}
+                        onChange={(event) => patch({ note: event.target.value })}
+                        onPaste={(event) => {
+                          const pasted = [...event.clipboardData.files];
+                          if (pasted.length === 0) return;
+                          event.preventDefault();
+                          addFiles(pasted);
+                        }}
+                      />
+                    </TextFieldDictationCover>
                     <div className="mt-1 flex flex-wrap items-center gap-1">
                       <Button
                         variant="ghost-muted"
@@ -368,6 +392,9 @@ export function UserTodoDialog({
                           <XIcon />
                         </Button>
                       ))}
+                      <div className="ms-auto flex items-center gap-1">
+                        <TextFieldSpeechControls speech={speech} disabled={busy || !canOperate} />
+                      </div>
                     </div>
                     <input
                       ref={fileInput}
