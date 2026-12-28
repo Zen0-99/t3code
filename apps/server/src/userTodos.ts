@@ -2,7 +2,9 @@ import {
   ChatAttachment,
   PROVIDER_SEND_TURN_MAX_FILE_BYTES,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
-  type ThreadId,
+} from "@t3tools/contracts/chatAttachment";
+import { type ThreadId } from "@t3tools/contracts/baseSchemas";
+import {
   USER_TODO_MAX_OPEN_PER_THREAD,
   UserTodo,
   UserTodoError,
@@ -12,7 +14,7 @@ import {
   type UserTodoMutationResult,
   UserTodoOptions,
   type UserTodoStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/userTodo";
 import { mediaMimeTypeFromExtension } from "@t3tools/shared/mediaPreview";
 import * as Context from "effect/Context";
 import * as SecureRandom from "effect/crypto/SecureRandom";

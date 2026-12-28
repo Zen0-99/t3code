@@ -6,13 +6,12 @@ import {
 } from "@t3tools/client-runtime/state/runtime";
 import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { embedMarkdownMediaLinks } from "@t3tools/client-runtime/markdown-images";
+import { type EnvironmentId } from "@t3tools/contracts/baseSchemas";
 import {
-  type EnvironmentId,
   PROVIDER_SEND_TURN_MAX_IMAGE_BYTES,
   PROVIDER_SEND_TURN_SUPPORTED_IMAGE_MIME_TYPES,
-  type UserTodo,
-  type UserTodoStatus,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/chatAttachment";
+import { type UserTodo, type UserTodoStatus } from "@t3tools/contracts/userTodo";
 import { T, useGT, useMessages } from "gt-react";
 import { CircleCheckIcon, CircleIcon, PaperclipIcon, XIcon } from "lucide-react";
 import { useRef, useState } from "react";

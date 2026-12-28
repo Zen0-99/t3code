@@ -1,4 +1,5 @@
-import type { EnvironmentId, ThreadId, UserTodoId } from "@t3tools/contracts";
+import type { EnvironmentId, ThreadId } from "@t3tools/contracts/baseSchemas";
+import type { UserTodoId } from "@t3tools/contracts/userTodo";
 import { useGT, useMessages } from "gt-react";
 import { ChevronDownIcon } from "lucide-react";
 import { useState } from "react";

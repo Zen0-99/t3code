@@ -1,11 +1,10 @@
+import { CommandId, MessageId } from "@t3tools/contracts/baseSchemas";
 import {
-  CommandId,
-  MessageId,
   UserTodoError,
   type UserTodo,
   type UserTodoAnswerInput,
   type UserTodoReply,
-} from "@t3tools/contracts";
+} from "@t3tools/contracts/userTodo";
 import * as Effect from "effect/Effect";
 
 import * as ThreadMessageIntake from "./orchestration-v2/ThreadMessageIntake.ts";

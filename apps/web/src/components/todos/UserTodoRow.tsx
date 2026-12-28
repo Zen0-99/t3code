@@ -1,4 +1,4 @@
-import type { UserTodo, UserTodoKind } from "@t3tools/contracts";
+import type { UserTodo, UserTodoKind } from "@t3tools/contracts/userTodo";
 import { useGT } from "gt-react";
 import { CircleHelpIcon, EyeIcon, HandIcon } from "lucide-react";
 

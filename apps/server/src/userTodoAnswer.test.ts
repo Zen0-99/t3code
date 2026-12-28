@@ -1,5 +1,5 @@
 import { assert, it } from "@effect/vitest";
-import type { UserTodo, UserTodoReply } from "@t3tools/contracts";
+import type { UserTodo, UserTodoReply } from "@t3tools/contracts/userTodo";
 
 import { replyMessage } from "./userTodoAnswer.ts";
 

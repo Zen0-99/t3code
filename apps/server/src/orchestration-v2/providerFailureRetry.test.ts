@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest";
-import { RunId, type OrchestrationV2ProviderFailure } from "@t3tools/contracts";
+import { RunId } from "@t3tools/contracts/baseSchemas";
+import { type OrchestrationV2ProviderFailure } from "@t3tools/contracts/orchestrationV2";
 import * as DateTime from "effect/DateTime";
 
 import { autoRetryFailure, providerFailureRetryAttempt } from "./providerFailureRetry.ts";

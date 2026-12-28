@@ -1,4 +1,5 @@
-import type { EnvironmentId, UserTodo, UserTodoId } from "@t3tools/contracts";
+import type { EnvironmentId } from "@t3tools/contracts/baseSchemas";
+import type { UserTodo, UserTodoId } from "@t3tools/contracts/userTodo";
 import { useNavigate } from "@tanstack/react-router";
 import { T, useGT, useMessages } from "gt-react";
 import { useState } from "react";

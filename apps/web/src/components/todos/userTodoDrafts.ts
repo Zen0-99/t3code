@@ -1,4 +1,4 @@
-import type { UserTodoId } from "@t3tools/contracts";
+import type { UserTodoId } from "@t3tools/contracts/userTodo";
 import { create } from "zustand";
 
 /** What the user has set on an item and not yet sent. */
